@@ -1,9 +1,10 @@
 #pragma once
 #include <vector>
 #include <iostream>
+#include <string>
 
 inline bool verify(const std::vector<int>& result, const std::vector<int>& expected,
-                   const char* name = "result") {
+                   const std::string& name = std::string("result")) {
     if (result.size() != expected.size()) {
         std::cerr << name << " size mismatch\n";
         return false;

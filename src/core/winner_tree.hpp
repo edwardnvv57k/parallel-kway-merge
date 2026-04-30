@@ -1,16 +1,21 @@
 #pragma once
 #include <vector>
-#include <limits>
+#include <climits>
 
 template<typename T>
-struct WinnerTree {
-    static constexpr T INF = std::numeric_limits<T>::max();
-    int n;
+class WinnerTree {
+public:
+    static const T INF;
+    
     std::vector<int> tree;
     std::vector<T> val;
-
+    int n;
+    
     void init(int K, const std::vector<T>& heads);
     void update(int run);
     int winner() const;
     bool empty() const;
 };
+
+template<typename T>
+const T WinnerTree<T>::INF = INT_MAX;

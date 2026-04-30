@@ -2,12 +2,16 @@
 #include <algorithm>
 #include <random>
 #include <cmath>
+#include <climits>
 
 std::vector<int> select_splitters(const std::vector<std::vector<int>>& runs, int num_splitters) {
+    if (num_splitters <= 0) return {};
+    
     const int SAMPLES_PER_RUN = 32;
     std::mt19937 rng(42);
     std::vector<int> pool;
     pool.reserve(runs.size() * SAMPLES_PER_RUN);
+    
     for (auto& run : runs) {
         size_t n = run.size();
         if (n == 0) continue;
@@ -17,10 +21,13 @@ std::vector<int> select_splitters(const std::vector<std::vector<int>>& runs, int
             pool.push_back(run[idx]);
         }
     }
+    
     if (pool.empty()) return {};
+    
     std::sort(pool.begin(), pool.end());
     size_t m = pool.size();
     int p = std::min(num_splitters, (int)m);
+    
     std::vector<int> splitters;
     splitters.reserve(p);
     for (int i = 1; i <= p; ++i) {
@@ -28,6 +35,7 @@ std::vector<int> select_splitters(const std::vector<std::vector<int>>& runs, int
         idx = std::clamp(idx, 0UL, m-1);
         splitters.push_back(pool[idx]);
     }
+    
     splitters.erase(std::unique(splitters.begin(), splitters.end()), splitters.end());
     return splitters;
 }

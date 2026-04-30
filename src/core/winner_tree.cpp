@@ -23,9 +23,14 @@ void WinnerTree<T>::update(int run) {
 }
 
 template<typename T>
-int WinnerTree<T>::winner() const { return tree[1]; }
+int WinnerTree<T>::winner() const { 
+    return tree[1]; 
+}
 
 template<typename T>
-bool WinnerTree<T>::empty() const { return val[tree[1]] == INF; }
+bool WinnerTree<T>::empty() const { 
+    return val[tree[1]] == INF; 
+}
 
-template struct WinnerTree<int>;
+// Explicit template instantiation for int
+template class WinnerTree<int>;
