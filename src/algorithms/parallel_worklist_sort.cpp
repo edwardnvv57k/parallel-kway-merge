@@ -95,19 +95,6 @@ void parallel_worklist_sort(std::vector<int> &input, int num_threads) {
     delete[] B;
 }
 
-// ll upper_bound_idx(int *arr, ll l, ll r, int val) {
-//     ll ans = l - 1;
-//     while (l < r) {
-//         ll mid = (l + r + 1) / 2;
-//         if (arr[mid] <= val) {
-//             ans = mid;
-//             l = mid;
-//         } else {
-//             r = mid - 1;
-//         }
-//     }
-//     return ans;
-// }
 ll upper_bound_idx(int *arr, ll l, ll r, int val) {
     ll ans = l - 1;
     while (l <= r) {
@@ -120,114 +107,6 @@ ll upper_bound_idx(int *arr, ll l, ll r, int val) {
         }
     }
     return ans;
-}
-
-void *worker_thread_nonparallel(void *arg) {
-    // cout << "Worker thread started\n";
-    Worklist *worklist = (Worklist *)arg;
-    while (true) {
-        pthread_mutex_lock(&worklist->lock);
-        // cout << "got lock\n";
-        // STEP 1: try sort work
-
-        if (!worklist->sort_queue.empty()) {
-            auto task = worklist->sort_queue.front();
-            worklist->sort_queue.pop();
-            MergeResult *merge_result = worklist->status[task];
-
-            pthread_mutex_unlock(&worklist->lock);
-            // cout << "Sorting from " << task.first << ", " << task.second
-            //      << "\n";
-
-            sort(merge_result->source_array + merge_result->first,
-                 merge_result->source_array + merge_result->last + 1);
-
-            // cout << "Sorting done from " << task.first << ", " << task.second
-            //      << "\n";
-
-            pthread_mutex_lock(&worklist->lock);
-
-            merge_result->done = true;
-
-            // notify parent
-            if (merge_result->parent.first != -1) {
-                MergeResult *parent = worklist->status[merge_result->parent];
-
-                if (!parent->ready &&
-                    worklist->status[parent->dep_left]->done &&
-                    worklist->status[parent->dep_right]->done) {
-                    parent->ready = true;
-                    worklist->merge_queue.push(merge_result->parent);
-                }
-            }
-            pthread_mutex_unlock(&worklist->lock);
-
-            continue;
-        }
-
-        // STEP 2: try merge work
-        if (worklist->merge_queue.empty()) {
-            // termination check
-            if (worklist->root->done) {
-                pthread_mutex_unlock(&worklist->lock);
-                return 0;
-            }
-
-            pthread_mutex_unlock(&worklist->lock);
-            // cout << "sleeping\n";
-            this_thread::sleep_for(chrono::milliseconds(1));
-            continue;
-        }
-
-        auto task = worklist->merge_queue.front();
-        worklist->merge_queue.pop();
-        pthread_mutex_unlock(&worklist->lock);
-
-        MergeResult *merge_result = worklist->status[task];
-
-        ll l = merge_result->done_left;
-        ll r = merge_result->done_right;
-
-        ll left_chunk_end = merge_result->mid;
-
-        int *A = merge_result->source_array;
-
-        ll right_idx = merge_result->last;
-
-        // STEP 3: merge
-        int *B = merge_result->merge_array;
-
-        ll i = l, j = r;
-        ll k = merge_result->first;
-
-        while (i <= left_chunk_end && j <= right_idx) {
-            if (A[i] <= A[j])
-                B[k++] = A[i++];
-            else
-                B[k++] = A[j++];
-        }
-
-        while (i <= left_chunk_end)
-            B[k++] = A[i++];
-        while (j <= right_idx)
-            B[k++] = A[j++];
-
-        // STEP 4: finalize
-        pthread_mutex_lock(&worklist->lock);
-        merge_result->done = true;
-
-        if (merge_result->parent.first != -1) {
-            MergeResult *parent = worklist->status[merge_result->parent];
-
-            if (!parent->ready && worklist->status[parent->dep_left]->done &&
-                worklist->status[parent->dep_right]->done) {
-                parent->ready = true;
-                worklist->merge_queue.push(merge_result->parent);
-            }
-        }
-
-        pthread_mutex_unlock(&worklist->lock);
-    }
 }
 
 // It does this in a while loop:
@@ -262,11 +141,9 @@ void *worker_thread_nonparallel(void *arg) {
 //     parent's ready to true.
 //     It releases the lock.
 void *worker_thread(void *arg) {
-    // cout << "Worker thread started\n";
     Worklist *worklist = (Worklist *)arg;
     while (true) {
         pthread_mutex_lock(&worklist->lock);
-        // cout << "got lock\n";
         // STEP 1: try sort work
 
         if (!worklist->sort_queue.empty()) {
@@ -275,14 +152,9 @@ void *worker_thread(void *arg) {
             MergeResult *merge_result = worklist->status[task];
 
             pthread_mutex_unlock(&worklist->lock);
-            // cout << "Sorting from " << task.first << ", " << task.second
-            //      << "\n";
 
             sort(merge_result->source_array + merge_result->first,
                  merge_result->source_array + merge_result->last + 1);
-
-            // cout << "Sorting done from " << task.first << ", " << task.second
-            //      << "\n";
 
             pthread_mutex_lock(&worklist->lock);
 
@@ -313,7 +185,6 @@ void *worker_thread(void *arg) {
             }
 
             pthread_mutex_unlock(&worklist->lock);
-            // cout << "sleeping\n";
             this_thread::sleep_for(chrono::milliseconds(1));
             continue;
         }
@@ -332,15 +203,11 @@ void *worker_thread(void *arg) {
             merge_result->done_right > merge_result->last) {
             worklist->merge_queue.pop();
             pthread_mutex_unlock(&worklist->lock);
-            // cout << "fully claimed\n";
             continue;
         }
 
         ll l = merge_result->done_left;
         ll r = merge_result->done_right;
-
-        // cout << "Merging (" << task.first << ", " << task.second
-        //      << ") with l,r = (" << l << ", " << r << ")\n";
 
         ll left_chunk_end = min(l + CHUNKSIZE - 1, merge_result->mid);
 
@@ -348,12 +215,9 @@ void *worker_thread(void *arg) {
 
         int x = A[left_chunk_end];
 
-        ll right_idx =
-            // upper_bound_idx(A, merge_result->mid + 1, merge_result->last, x);
-            upper_bound_idx(A, r, merge_result->last, x);
+        ll right_idx = upper_bound_idx(A, r, merge_result->last, x);
 
         if ((right_idx - r + 1 > CHUNKSIZE) || l == merge_result->mid + 1) {
-            // cout << "flipping\n";
             // flip strategy: take from right
             ll right_chunk_end = min(r + CHUNKSIZE - 1, merge_result->last);
             int y = A[right_chunk_end];
@@ -364,9 +228,6 @@ void *worker_thread(void *arg) {
             right_idx = right_chunk_end;
             x = y;
         }
-
-        // cout << "x = " << x << ", left_chunk_end = " << left_chunk_end
-        //      << ", right_idx = " << right_idx << "\n";
 
         merge_result->done_left = left_chunk_end + 1;
         merge_result->done_right = right_idx + 1;
