@@ -1,2 +1,5 @@
 build/*
 bin/*
+scripts/results.py
+scripts/*.png
+__pycache__/

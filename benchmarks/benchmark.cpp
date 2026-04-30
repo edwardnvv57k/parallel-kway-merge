@@ -16,20 +16,19 @@
 int main(int argc, char* argv[]) {
     size_t size = 100000000;
     int runs = 16, threads = 16;
+    ll chunk_size = CHUNKSIZE;
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--size") == 0 && i+1 < argc) size = std::stoul(argv[++i]);
         else if (strcmp(argv[i], "--runs") == 0 && i+1 < argc) runs = std::stoi(argv[++i]);
         else if (strcmp(argv[i], "--threads") == 0 && i+1 < argc) threads = std::stoi(argv[++i]);
+        else if (strcmp(argv[i], "--chunksize") == 0 && i+1 < argc) chunk_size= std::stoi(argv[++i]);
     }
     std::cout << "Size: " << size << " (" << (size*sizeof(int))/(1024*1024) << " MB)\n";
     auto input = generate_random_array(size);
-    auto input_ref = input;
-    std_sort(input_ref);
-    std::cout << "Reference computed.\n";
 
-    auto input_std = input;
+    auto input_ref = input;
     Timer t;
-    std_sort(input_std);
+    std_sort(input_ref);
     double seq_ms = t.elapsed_ms();
     std::cout << "std::sort: " << seq_ms << " ms\n";
 
@@ -43,7 +42,7 @@ int main(int argc, char* argv[]) {
 
     auto input_worklist = input;
     t.reset();
-    parallel_worklist_sort(input_worklist, threads);
+    parallel_worklist_sort(input_worklist, threads, chunk_size);
     double worklist_ms = t.elapsed_ms();
     if (!verify(input_worklist, input_ref, "worklist")) return 1;
     std::cout << "worklist (thr=" << threads << "): " << worklist_ms << " ms\n";
@@ -58,6 +57,10 @@ int main(int argc, char* argv[]) {
     std::cout << "tbb::parallel_sort: " << tbb_ms << " ms\n";
     std::cout << "K-way Speedup vs TBB: " << tbb_ms / kway_ms << "x\n";
     std::cout << "worklist Speedup vs TBB: " << tbb_ms / worklist_ms << "x\n";
+    std::cerr << seq_ms << "\n";
+    std::cerr << tbb_ms << "\n";
+    std::cerr << kway_ms << "\n";
+    std::cerr << worklist_ms << "\n";
 #endif
     return 0;
 }

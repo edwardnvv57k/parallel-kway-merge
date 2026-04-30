@@ -49,8 +49,10 @@ class Worklist {
     queue<pair<ll, ll>> merge_queue;
     map<pair<ll, ll>, MergeResult *> status;
     MergeResult *root;
+    ll chunk_size;
 };
 
-MergeResult *build(Worklist &wl, int *A, int *B, int* orig_arr, ll l, ll r);
+MergeResult *build(Worklist &wl, int *A, int *B, int *orig_arr, ll l, ll r);
 
-void parallel_worklist_sort(std::vector<int> &input, int num_threads);
+void parallel_worklist_sort(std::vector<int> &input, int num_threads,
+                            ll chunk_size = CHUNKSIZE);

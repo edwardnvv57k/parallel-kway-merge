@@ -27,7 +27,7 @@ MergeResult *build(Worklist &wl, int *A, int *B, int *orig_arr, ll l, ll r) {
 
     wl.status[{l, r}] = merge_result;
 
-    if (r - l + 1 <= CHUNKSIZE && B == orig_arr) {
+    if (r - l + 1 <= wl.chunk_size && B == orig_arr) {
         wl.sort_queue.push({l, r});
         merge_result->source_array = B;
         return merge_result;
@@ -48,7 +48,8 @@ MergeResult *build(Worklist &wl, int *A, int *B, int *orig_arr, ll l, ll r) {
 void *worker_thread(void *arg);
 void *worker_thread_nonparallel(void *arg);
 
-void parallel_worklist_sort(std::vector<int> &input, int num_threads) {
+void parallel_worklist_sort(std::vector<int> &input, int num_threads,
+                            ll chunk_size) {
     // recursively split the array.
     // at the final level where subarray size is greater than chunk size, create
     // MergeResult objects for each of them, and add them to the sort_queue.
@@ -204,7 +205,8 @@ void *worker_thread(void *arg) {
         ll l = merge_result->done_left;
         ll r = merge_result->done_right;
 
-        ll left_chunk_end = min(l + CHUNKSIZE - 1, merge_result->mid);
+        ll left_chunk_end =
+            min(l + worklist->chunk_size - 1, merge_result->mid);
 
         int *A = merge_result->source_array;
 
@@ -212,9 +214,11 @@ void *worker_thread(void *arg) {
 
         ll right_idx = upper_bound_idx(A, r, merge_result->last, x);
 
-        if ((right_idx - r + 1 > CHUNKSIZE) || l == merge_result->mid + 1) {
+        if ((right_idx - r + 1 > worklist->chunk_size) ||
+            l == merge_result->mid + 1) {
             // flip strategy: take from right
-            ll right_chunk_end = min(r + CHUNKSIZE - 1, merge_result->last);
+            ll right_chunk_end =
+                min(r + worklist->chunk_size - 1, merge_result->last);
             int y = A[right_chunk_end];
 
             ll left_idx = upper_bound_idx(A, l, merge_result->mid, y);
