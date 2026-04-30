@@ -5,15 +5,13 @@ set -e
 BIN=../bin/benchmark
 OUT=results.py
 
-# Defaults
-DEFAULT_THREADS=24
-DEFAULT_SIZE=100000000
+DEFAULT_THREADS=16
+DEFAULT_SIZE=50000000
 DEFAULT_CHUNK=100000
-DEFAULT_RUNS=16
+DEFAULT_RUNS=8
 
-AVG_RUNS=3
+AVG_RUNS=2
 
-# Helper: run + average
 run_and_avg() {
     local args="$1"
 
@@ -23,18 +21,15 @@ run_and_avg() {
     local worklist_sum=0
 
     for ((i=0;i<AVG_RUNS;i++)); do
-        mapfile -t vals < <($BIN $args 2>&1 >/dev/null)
+        output=$($BIN $args)
+        line=$(echo "$output" | grep "^RESULT")
 
-        seq_sum=$(echo "$seq_sum + ${vals[0]}" | bc -l)
+        read _ seq tbb kway worklist <<< "$line"
 
-        if [[ ${#vals[@]} -eq 4 ]]; then
-            tbb_sum=$(echo "$tbb_sum + ${vals[1]}" | bc -l)
-            kway_sum=$(echo "$kway_sum + ${vals[2]}" | bc -l)
-            worklist_sum=$(echo "$worklist_sum + ${vals[3]}" | bc -l)
-        else
-            kway_sum=$(echo "$kway_sum + ${vals[1]}" | bc -l)
-            worklist_sum=$(echo "$worklist_sum + ${vals[2]}" | bc -l)
-        fi
+        seq_sum=$(echo "$seq_sum + $seq" | bc -l)
+        tbb_sum=$(echo "$tbb_sum + $tbb" | bc -l)
+        kway_sum=$(echo "$kway_sum + $kway" | bc -l)
+        worklist_sum=$(echo "$worklist_sum + $worklist" | bc -l)
     done
 
     echo "$(echo "$seq_sum/$AVG_RUNS" | bc -l),\
@@ -43,10 +38,8 @@ $(echo "$kway_sum/$AVG_RUNS" | bc -l),\
 $(echo "$worklist_sum/$AVG_RUNS" | bc -l)"
 }
 
-# Start Python file
 echo "# Auto-generated benchmark results" > $OUT
 
-# helper to write python list
 write_list() {
     local name=$1
     shift
@@ -59,10 +52,9 @@ write_list() {
     echo "]" >> $OUT
 }
 
-# EXP 1: size vs time
 echo "Running experiment 1 (size)..."
 
-SIZES=(1000000 2000000 5000000 10000000 20000000 30000000 40000000 50000000 60000000 70000000 80000000 90000000 100000000)
+SIZES=(1000000 5000000 10000000 20000000 50000000 100000000)
 
 exp1_seq=()
 exp1_tbb=()
@@ -85,10 +77,9 @@ write_list exp1_tbb "${exp1_tbb[@]}"
 write_list exp1_kway "${exp1_kway[@]}"
 write_list exp1_worklist "${exp1_worklist[@]}"
 
-# EXP 2: threads vs time
 echo "Running experiment 2 (threads)..."
 
-THREADS=(2 4 8 12 16 20 24 28 32)
+THREADS=(2 4 8 16 24 32)
 
 exp2_seq=()
 exp2_tbb=()
@@ -111,10 +102,9 @@ write_list exp2_tbb "${exp2_tbb[@]}"
 write_list exp2_kway "${exp2_kway[@]}"
 write_list exp2_worklist "${exp2_worklist[@]}"
 
-# EXP 3: chunk size vs time
 echo "Running experiment 3 (chunk size)..."
 
-CHUNKS=(100 500 1000 5000 10000 50000 100000 200000 500000 1000000)
+CHUNKS=(1000 10000 100000 500000 1000000)
 
 exp3_seq=()
 exp3_tbb=()
@@ -137,10 +127,9 @@ write_list exp3_tbb "${exp3_tbb[@]}"
 write_list exp3_kway "${exp3_kway[@]}"
 write_list exp3_worklist "${exp3_worklist[@]}"
 
-# EXP 4: runs vs time
 echo "Running experiment 4 (runs)..."
 
-RUNS_LIST=(2 4 8 12 16 20 24 28 32)
+RUNS_LIST=(2 4 8 16)
 
 exp4_seq=()
 exp4_tbb=()
