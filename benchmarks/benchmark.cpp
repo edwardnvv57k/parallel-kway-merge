@@ -4,6 +4,7 @@
 #include <cstring>
 #include <cstdlib>
 #include "../src/algorithms/parallel_kway_sort.hpp"
+#include "../src/algorithms/parallel_worklist_sort.hpp"
 #include "../src/algorithms/std_sort.hpp"
 #ifdef HAS_TBB
 #include "../src/algorithms/tbb_sort.hpp"
@@ -40,6 +41,14 @@ int main(int argc, char* argv[]) {
     std::cout << "K-way (runs=" << runs << ", thr=" << threads << "): " << kway_ms << " ms\n";
     std::cout << "Speedup vs std::sort: " << seq_ms / kway_ms << "x\n";
 
+    auto input_worklist = input;
+    t.reset();
+    parallel_worklist_sort(input_worklist, threads);
+    double worklist_ms = t.elapsed_ms();
+    if (!verify(input_worklist, input_ref, "worklist")) return 1;
+    std::cout << "worklist (thr=" << threads << "): " << worklist_ms << " ms\n";
+    std::cout << "Speedup vs std::sort: " << seq_ms / worklist_ms << "x\n";
+
 #ifdef HAS_TBB
     auto input_tbb = input;
     t.reset();
@@ -47,7 +56,8 @@ int main(int argc, char* argv[]) {
     double tbb_ms = t.elapsed_ms();
     if (!verify(input_tbb, input_ref, "TBB")) return 1;
     std::cout << "tbb::parallel_sort: " << tbb_ms << " ms\n";
-    std::cout << "Speedup vs TBB: " << tbb_ms / kway_ms << "x\n";
+    std::cout << "K-way Speedup vs TBB: " << tbb_ms / kway_ms << "x\n";
+    std::cout << "worklist Speedup vs TBB: " << tbb_ms / worklist_ms << "x\n";
 #endif
     return 0;
 }
