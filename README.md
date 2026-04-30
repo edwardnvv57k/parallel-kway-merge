@@ -40,7 +40,7 @@ We implement and compare two parallel sorting strategies:
 
 ```
 
-parallel-kway-merge/
+parallel-merge-sorting/
 ├── README.md
 ├── Makefile
 ├── requirements.txt
