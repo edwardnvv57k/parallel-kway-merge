@@ -1,11 +1,45 @@
-# Parallel K-Way Merge Sort
+# Parallel Merge Sorting on Multicore CPUs
 
-High-performance parallel sorting using K-way merging with splitter-based load balancing.
+High-performance parallel sorting using two complementary merge-based algorithms:
+
+- **Splitter-based K-way Merge Sort**
+- **Worklist-based Dynamic Parallel Merge Sort**
+
+This project explores design tradeoffs between structured parallelism (K-way) and dynamic load balancing (worklist) on shared-memory multicore systems.
+
+
+## Overview
+
+We implement and compare two parallel sorting strategies:
+
+### 1. Splitter-based K-way Merge Sort
+- Input is divided into **K runs**
+- Each run is sorted independently (parallel `std::sort`)
+- Global merge is performed in a **single parallel phase**
+- Uses:
+  - sampling-based **splitter selection**
+  - **value-range partitioning**
+  - **winner tree** for efficient K-way merging
+
+### 2. Worklist-based Parallel Merge Sort
+- Bottom-up merge tree with **dynamic task scheduling**
+- Threads pull work from shared queues:
+  - **sort queue** (leaf tasks)
+  - **merge queue** (internal merges)
+- Each thread processes small **chunks**, enabling:
+  - fine-grained parallelism
+  - automatic load balancing
+- Particularly effective on heterogeneous cores
+
+### Baselines
+- `std::sort` (sequential introsort)
+- `tbb::parallel_sort` (if TBB available)
 
 
 ## Directory Structure
 
 ```
+
 parallel-kway-merge/
 ├── README.md
 ├── Makefile
@@ -18,6 +52,7 @@ parallel-kway-merge/
 │   │   └── kway_merge.{hpp,cpp}
 │   ├── algorithms/
 │   │   ├── parallel_kway_sort.{hpp,cpp}
+│   │   ├── parallel_worklist_sort.{hpp,cpp}
 │   │   ├── std_sort.hpp
 │   │   └── tbb_sort.hpp
 │   └── utils/
@@ -25,19 +60,17 @@ parallel-kway-merge/
 │       ├── data_gen.hpp
 │       └── verifier.hpp
 ├── benchmarks/
-│   ├── benchmark.cpp
-│   ├── configs/{small,medium,large}.json
-│   └── run_all.sh
+│   └── benchmark.cpp
+├── scripts/
+│   ├── run_experiments.sh
+│   └── plot.py
 ├── tests/
 │   ├── test_correctness.cpp
-│   ├── test_edge_cases.cpp
 │   └── test_scaling.cpp
-├── scripts/
-│   ├── plot.py
-│   └── parse_results.py
 └── docs/
-    ├── design.md
-    └── methodology.md
+├── design.md
+└── methodology.md
+
 ```
 
 
@@ -46,122 +79,190 @@ parallel-kway-merge/
 ### Prerequisites
 
 Ubuntu / Debian:
-
 ```
+
 sudo apt-get install build-essential libtbb-dev python3 python3-pip
+
 ```
 
 macOS:
-
 ```
+
 brew install gcc tbb python3
 pip3 install matplotlib numpy
+
 ```
 
 ### Compilation
 
 ```
+
 cd parallel-kway-merge
 make
-```
-
-Optional targets:
 
 ```
+
+Optional:
+```
+
 make bin/benchmark
 make check
 make clean
+
 ```
 
 
 ## Run
 
-Default benchmark:
+### Default benchmark
 
 ```
+
 make run
-```
-
-Custom runs:
 
 ```
-./bin/benchmark --size 50000000 --runs 16 --threads 16
-./bin/benchmark --size 100000000 --runs 16 --threads 16
-./bin/benchmark --size 200000000 --runs 16 --threads 16
-```
 
-Tests and scaling:
+### Custom runs
 
 ```
-make check
-./bin/test_scaling
-./bin/test_scaling | python3 scripts/plot.py
-```
 
-
-## Benchmark Configurations
-
-Small:
+./bin/benchmark --size 50000000 --threads 16 --runs 8 --chunksize 100000
+./bin/benchmark --size 100000000 --threads 16 --runs 8 --chunksize 100000
 
 ```
-./bin/benchmark --size 10000000 --runs 8 --threads 8
-./bin/benchmark --size 20000000 --runs 8 --threads 8
-```
 
-Medium:
+### Experiments (recommended)
 
 ```
-./bin/benchmark --size 50000000 --runs 16 --threads 16
-./bin/benchmark --size 100000000 --runs 16 --threads 16
-```
 
-Large:
+cd scripts
+./run_experiments.sh
 
 ```
-./bin/benchmark --size 200000000 --runs 16 --threads 16
-```
+
+This generates `results.py` for plotting.
 
 
 ## Output Format
 
-```
-Size: 100000000 (381 MB)
-Reference computed.
-std::sort: 5234.56 ms
-K-way (runs=16, thr=16): 1234.56 ms
-Speedup vs std::sort: 4.24x
-tbb::parallel_sort: 1456.78 ms
-Speedup vs TBB: 1.18x
+Machine-readable output:
+
 ```
 
+RESULT <seq_ms> <tbb_ms> <kway_ms> <worklist_ms>
 
-## Algorithm
+```
 
-The algorithm proceeds in six stages. The input is first divided into K runs, each of which is sorted independently using `std::sort`. A small sample is taken from each run to estimate splitters; these define value ranges for parallel partitioning. Each thread then identifies its assigned slices across all runs via binary search. These slices are merged locally using a winner tree, and the final result is obtained by concatenating per-thread outputs.
+Example:
+
+```
+
+RESULT 7123.12 1480.55 1523.77 1299.44
+
+```
+
+- `seq_ms` → std::sort
+- `tbb_ms` → TBB (0 if unavailable)
+- `kway_ms` → K-way merge sort
+- `worklist_ms` → worklist merge sort
+
+
+## Algorithms
+
+### K-way Merge Sort
+
+1. Partition input into **K runs**
+2. Sort runs in parallel
+3. Sample elements to compute **splitters**
+4. Partition each run into value ranges via binary search
+5. Each thread merges its assigned slices using a **winner tree**
+
+- Work: `O(N log K)`
+- Parallelism: high for large K
+- Limitation: sensitive to **load imbalance from imperfect splitters**
+
+
+### Worklist Merge Sort
+
+1. Build merge tree of subarrays
+2. Push leaf segments into **sort queue**
+3. Threads:
+   - pick sort tasks OR
+   - claim merge chunks from merge queue
+4. Merge performed in **small chunks (≤ 2×chunk_size)**
+5. Parent merges become ready when children complete
+
+- Dynamic scheduling
+- Fine-grained parallelism
+- Strong load balancing
+- Slightly higher synchronization overhead
 
 
 ## Complexity
 
-Sequential sorting requires (O(N \log N)) comparisons, while K-way merging reduces this to (O(N \log K)). The parallel span is: O(N/p) log K + K log (N)
+- Sequential: `O(N log N)`
+- K-way merge: `O(N log K)`
+- Worklist: `O(N log N)` work, but better **practical parallel efficiency**
 
-In practice, the merge phase accounts for roughly half of the total runtime.
+Parallel performance is ultimately limited by **memory bandwidth** at high thread counts.
 
 
 ## Testing
 
-Correctness is verified on random inputs of varying sizes and configurations. Edge cases include empty inputs, single elements, sorted and reverse-sorted arrays, and uniform values. Scaling tests measure performance from one to sixteen threads on a fixed dataset.
+```
+
+make check
+./bin/test_scaling
+
+```
+
+Correctness is verified via:
+- full comparison against `std::sort`
+- multiple input distributions:
+  - random
+  - sorted / reverse
+  - uniform values
+  - edge cases
+
+
+## Experimental Setup
+
+- Input sizes: up to `1e8` elements
+- Threads: up to 32
+- Default size: **50 million**
+- Measurements averaged over multiple runs
+
+Experiments include:
+- size scaling
+- thread scaling
+- chunk size sensitivity
+
+
+## Key Observations
+
+- Worklist-based algorithm generally outperforms K-way
+- Dynamic scheduling improves utilization across cores
+- K-way provides clean structure but is sensitive to imbalance
+- Performance saturates beyond ~8–16 threads due to memory bandwidth
+- Chunk size significantly impacts worklist performance
 
 
 ## Troubleshooting
 
-If TBB is unavailable, the code still runs but skips the baseline comparison. Memory issues can be mitigated by reducing input size. GCC may emit spurious `memmove` warnings, which can be suppressed with `-Wno-stringop-overflow`. Ensure binaries have execute permissions if needed.
+- If TBB is not installed → TBB results will be `0`
+- Reduce `--size` if memory issues occur
+- Ensure `make clean && make` if build errors occur
 
 
 ## Notes
 
-Best performance is typically achieved when the number of runs matches the number of threads. Larger inputs improve parallel efficiency, though memory bandwidth becomes a limiting factor at scale. Load imbalance from sampling is usually within a small constant factor, and merge time dominates for larger K.
+- Best K-way performance when `K ≈ number of threads`
+- Worklist benefits from moderate chunk sizes (~1e5–1e6)
+- Larger inputs improve parallel efficiency
 
 
 ## Documentation
 
-Further details are available in `docs/design.md` and `docs/methodology.md`.
+See:
+- `docs/design.md`
+- `docs/methodology.md`
