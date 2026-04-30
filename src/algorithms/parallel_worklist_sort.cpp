@@ -65,6 +65,7 @@ void parallel_worklist_sort(std::vector<int> &input, int num_threads,
 
     // Init worklist
     Worklist worklist;
+    worklist.chunk_size = chunk_size;
     pthread_mutex_init(&worklist.lock, NULL);
 
     MergeResult *root = build(worklist, B, A, A, 0, n - 1);
