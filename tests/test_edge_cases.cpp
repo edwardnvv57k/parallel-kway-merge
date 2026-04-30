@@ -20,7 +20,8 @@ int main() {
     // reverse sorted
     std::vector<int> rev(10000);
     for (int i=0; i<10000; ++i) rev[i] = 10000-i;
-    auto expected = std_sort(rev);
+    auto expected = rev;
+    std_sort(expected);
     res = parallel_kway_merge_sort(rev, 8, 4);
     if (res != expected) return 1;
     // all same

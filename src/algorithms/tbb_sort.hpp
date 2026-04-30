@@ -2,9 +2,7 @@
 #include <vector>
 #ifdef HAS_TBB
 #include <tbb/parallel_sort.h>
-inline std::vector<int> tbb_parallel_sort(const std::vector<int>& input) {
-    std::vector<int> res = input;
-    tbb::parallel_sort(res.begin(), res.end());
-    return res;
+inline void tbb_parallel_sort(std::vector<int>& input) {
+    tbb::parallel_sort(input.begin(), input.end());
 }
 #endif

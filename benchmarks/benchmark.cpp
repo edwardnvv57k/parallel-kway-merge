@@ -22,26 +22,30 @@ int main(int argc, char* argv[]) {
     }
     std::cout << "Size: " << size << " (" << (size*sizeof(int))/(1024*1024) << " MB)\n";
     auto input = generate_random_array(size);
-    auto expected = std_sort(input);
+    auto input_ref = input;
+    std_sort(input_ref);
     std::cout << "Reference computed.\n";
 
+    auto input_std = input;
     Timer t;
-    auto seq = std_sort(input);
+    std_sort(input_std);
     double seq_ms = t.elapsed_ms();
     std::cout << "std::sort: " << seq_ms << " ms\n";
 
+    auto input_k_way = input;
     t.reset();
-    auto result = parallel_kway_merge_sort(input, runs, threads);
+    auto result = parallel_kway_merge_sort(input_k_way, runs, threads);
     double kway_ms = t.elapsed_ms();
-    if (!verify(result, expected, "K-way")) return 1;
+    if (!verify(result, input_ref, "K-way")) return 1;
     std::cout << "K-way (runs=" << runs << ", thr=" << threads << "): " << kway_ms << " ms\n";
     std::cout << "Speedup vs std::sort: " << seq_ms / kway_ms << "x\n";
 
 #ifdef HAS_TBB
+    auto input_tbb = input;
     t.reset();
-    auto tbb_res = tbb_parallel_sort(input);
+    tbb_parallel_sort(input_tbb);
     double tbb_ms = t.elapsed_ms();
-    if (!verify(tbb_res, expected, "TBB")) return 1;
+    if (!verify(input_tbb, input_ref, "TBB")) return 1;
     std::cout << "tbb::parallel_sort: " << tbb_ms << " ms\n";
     std::cout << "Speedup vs TBB: " << tbb_ms / kway_ms << "x\n";
 #endif

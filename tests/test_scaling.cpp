@@ -9,7 +9,8 @@
 int main() {
     size_t size = 50'000'000;
     auto data = generate_random_array(size);
-    auto expected = std_sort(data);
+    auto expected = data;
+    std_sort(expected);
     std::cout << "Scaling study (size=" << size << ")\n";
     std::cout << "Threads\tTime(ms)\tSpeedup\n";
     double ms_first = 0;

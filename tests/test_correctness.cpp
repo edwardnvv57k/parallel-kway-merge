@@ -7,7 +7,8 @@
 int main() {
     for (size_t size : {1000, 10000, 100000}) {
         auto data = generate_random_array(size, 123);
-        auto expected = std_sort(data);
+        auto expected = data;
+        std_sort(expected);
         for (int runs : {1,2,4,8}) {
             for (int threads : {1,2,4}) {
                 auto res = parallel_kway_merge_sort(data, runs, threads);
