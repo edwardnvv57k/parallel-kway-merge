@@ -66,7 +66,7 @@ void parallel_worklist_sort(std::vector<int> &input, int num_threads) {
     Worklist worklist;
     pthread_mutex_init(&worklist.lock, NULL);
 
-    MergeResult *root = build(worklist, A, B, A, 0, n - 1);
+    MergeResult *root = build(worklist, B, A, A, 0, n - 1);
     worklist.root = root;
 
     // root has no parent
@@ -86,11 +86,6 @@ void parallel_worklist_sort(std::vector<int> &input, int num_threads) {
         pthread_join(threads[i], NULL);
     }
 
-    // If root wrote into B, copy back
-    if (root->merge_array == B) {
-        // final result is in B → copy once
-        std::copy(B, B + n, A);
-    }
     pthread_mutex_destroy(&worklist.lock);
     delete[] B;
 }
